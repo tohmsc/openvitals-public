@@ -74,8 +74,11 @@ stored history on the strap for the phone app.
 
 The strap only stores usable history while its clock reads real time. If it has been
 reset (it then counts from 1971), drains return firmware logs but no heart rate. The
-daemon sends SetClock on every connect, but it is not verified that this alone fixes a
-reset clock; connecting the official WHOOP app once does. `collector.py` and the dashboard's **Resync** notice a running daemon and ask it
+daemon sends SetClock on every connect, which fixes a reset clock (the body must be exactly
+5 bytes; see `PROTOCOL.md`). To check by hand, stop the daemon and run
+`.venv/bin/python clockfix.py`: it reads the clock, sets it and reads it again.
+
+`collector.py` and the dashboard's **Resync** notice a running daemon and ask it
 to drain right away instead of competing for the strap. `live.py` is the older
 stream-only tool; the daemon replaces it (don't run both).
 

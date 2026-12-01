@@ -19,6 +19,21 @@ class AckTest(unittest.TestCase):
         (out,), _ = whoop.unframe(sent[0])                     # one valid frame (CRCs check out)
         self.assertEqual(out[2:], bytes([whoop.C_HIST_ACK, 1]) + m["ack"])
 
+    def test_set_clock_sends_unix_time_and_one_flag_byte(self):
+        # The strap ignores a longer zero-padded body, leaving a reset RTC at ~1971.
+        sent = []
+        w = whoop.Whoop.__new__(whoop.Whoop)
+        async def send(frame): sent.append(frame)
+        w.send = send
+        before = int(time.time())
+        asyncio.run(w.set_time())
+        (out,), _ = whoop.unframe(sent[0])
+        self.assertEqual(out[2], whoop.C_SET_CLOCK)
+        body = out[3:]
+        self.assertEqual(len(body), 5)
+        self.assertEqual(body[4], 0x01)
+        self.assertLessEqual(abs(struct.unpack_from("<I", body)[0] - before), 2)
+
     def test_short_frames_do_not_crash_parsers(self):
         self.assertEqual(whoop.parse_historical(b"\x2f")["ver"], None)
         self.assertEqual(whoop.parse_historical(b"\x2f\x18")["ver"], 24)

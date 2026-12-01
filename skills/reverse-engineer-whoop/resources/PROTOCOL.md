@@ -62,6 +62,11 @@ def frame(ptype, seq, cmd, data=b""):
 - Drain batch ACK (0x17): data = `struct.pack("<BII", 1, trim, 0)` (echo the `trim` from
   the METADATA HISTORY_END frame, else the strap replays the batch)
 - Enter HighFreqSync: `aa07006b230060f340f888`
+- SetClock (0x0A): data = `struct.pack("<I", unix) + b"\x01"`, exactly 5 bytes
+  (`whoop.clock_payload`). A 9-byte body (`<I` + five zero bytes) is accepted over BLE but
+  never applied, so a reset strap stays near 1971. Source: github.com/AStrasler/whoop4-ble,
+  "The RTC trap". Verified on a 4.0 (firmware 17.2.2.0): GetClock read 1971 before and host
+  Unix time after, and stored history then carried real timestamps. Check with `clockfix.py`.
 - Init sequence that works: subscribe 0003/0004/0005/0007 (+2A37) → HelloHarvard →
   SetClock(now) → GetName → EnterHighFreqSync.
 
@@ -74,8 +79,8 @@ def frame(ptype, seq, cmd, data=b""):
   (1/1024 s, same as realtime). Verified against the live stream: HR agrees within 2 bpm
   over overlapping seconds, and records keep accumulating while nothing is connected.
   They only appeared once the strap's clock read real time; while its RTC sat near 1971
-  (after a reset) a drain returned just console logs and sparse events. Not verified: whether
-  our SetClock (0x0A) payload is what fixed the clock — six hourly runs sent it with no effect.
+  (after a reset) a drain returned just console logs and sparse events. Six hourly runs
+  of SetClock had no effect because the payload was wrong; see SetClock below.
   Fields after RR (accel, optical, skin temp) follow the V12 layout and are not verified.
 - **HISTORICAL drain:** arrives as METADATA (0x31: subtype 1 START, 2 END+trim@offset10,
   3 COMPLETE) + records. On some firmware the per-sample records come **event-framed**
