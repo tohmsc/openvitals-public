@@ -13,7 +13,7 @@ Symptom, likely cause, fix. Most of these happened during the original build.
 | No heart rate on `0x2A37` | Standard HR profile is off by default | Send ToggleGenericHrProfile `0x0E` and wear the strap (skin contact) |
 | HR stuck at one flat value | Strap on the charger, not on a wrist | Wear it |
 | "strap not reachable this run" in the collector | Another process holds the strap (`live.py`, the phone app) | Normal. `live.py` creates `.live.lock` and the collector skips Bluetooth |
-| Firmware log: "RTC timestamp invalid; not saving data to flash" | Strap clock never set | Send SetClock `0x0A` with the current time |
+| Firmware log: "RTC timestamp invalid; not saving data to flash" | Strap clock never set, or reset (reads ~1971) | Send SetClock `0x0A` with exactly `[u32 LE unix][0x01]`; a longer zero-padded body is silently ignored. Stop the daemon and run `clockfix.py` to set and verify it |
 | WHOOP 5.0 / MG found | Different service (`fd4b0001-…`) and CRC16 | Adapt the frame builder first, see `PROTOCOL.md` |
 
 ## WHOOP API

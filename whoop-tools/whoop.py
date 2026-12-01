@@ -196,6 +196,13 @@ def history_record(seq, ts, hr=0, rr=(), accel=(0.0, 0.0, 1.0), optical=(600, 85
     return bytes([T_HISTORICAL, 24, cmd]) + bytes(d)
 
 
+def clock_payload(ts: int) -> bytes:
+    """SET_CLOCK body: exactly [u32 LE unix][0x01]. A longer, zero-padded body is accepted
+    over BLE but never applied, so a strap whose RTC reset (~1971) stays there and saves no
+    history (github.com/AStrasler/whoop4-ble, "The RTC trap"; confirmed on a 4.0, fw 17.2.2.0)."""
+    return struct.pack("<I", ts) + b"\x01"
+
+
 def haptics_payload(pattern: int = 2, loops: int = 1) -> bytes:
     """RUN_HAPTICS_PATTERN body: [pattern id][loops][0][0][0]. Pattern 2 is the app's alarm buzz."""
     if not (0 <= pattern <= 255 and 1 <= loops <= 5):
@@ -397,8 +404,7 @@ class Whoop:
         await self.send(cmd(C_HIGHFREQ_ON))
 
     async def set_time(self):
-        now = int(time.time())
-        await self.send(cmd(C_SET_CLOCK, struct.pack("<I", now) + b"\x00" * 5))
+        await self.send(cmd(C_SET_CLOCK, clock_payload(int(time.time()))))
 
     async def battery(self):
         await self.send(cmd(C_BATTERY, b"\x00"))
@@ -501,6 +507,9 @@ if __name__ == "__main__":
             "abort":   (cmd(C_ABORT_HIST),       "aa07006b230014d6f590df"),
             # sent to a real 4.0 on 2026-11-19; it buzzed (HAPTICS_FIRED, then HAPTICS_TERMINATED)
             "buzz":    (cmd(C_RUN_HAPTICS, haptics_payload(2, 1)), "aa0c00fc23004f02010000006036a92e"),
+            # 5-byte body set a reset (1971) 4.0's clock on 2026-12-01; the old 9-byte body did not.
+            # Fixed time so the frame is stable; a regression guard on the payload length.
+            "setclock":(cmd(C_SET_CLOCK, clock_payload(1_700_000_000)), "aa0c00fc23000a00f1536501e5d7ed8c"),
         }
         ok = True
         for name, (got, want) in checks.items():
